@@ -1,0 +1,273 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Master Gate: Default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'ylee9017@gmail.com';
+    }
+
+    function isRegisteredAdmin() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admin_users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || isRegisteredAdmin();
+    }
+
+    function isValidStatus(status) {
+      return status in ['pending', 'confirmed', 'contacted', 'declined', 'completed', 'cancelled'];
+    }
+
+    function isValidBookingCore(data) {
+      return data.bookingId is string && data.bookingId.size() >= 4 && data.bookingId.size() <= 64 && data.bookingId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 40 &&
+        data['service'] is string && data['service'].size() >= 2 && data['service'].size() <= 80 &&
+        data.vehicleMake is string && data.vehicleMake.size() >= 1 && data.vehicleMake.size() <= 60 &&
+        data.vehicleModel is string && data.vehicleModel.size() >= 1 && data.vehicleModel.size() <= 80 &&
+        data.vehicleYear is string && data.vehicleYear.size() >= 2 && data.vehicleYear.size() <= 10 &&
+        data.vehicleType is string && data.vehicleType.size() >= 2 && data.vehicleType.size() <= 60 &&
+        data.pickupAddress is string && data.pickupAddress.size() >= 3 && data.pickupAddress.size() <= 240 &&
+        data.destination is string && data.destination.size() <= 240 &&
+        data.preferredDate is string && data.preferredDate.size() >= 4 && data.preferredDate.size() <= 20 &&
+        data.preferredTime is string && data.preferredTime.size() >= 2 && data.preferredTime.size() <= 20 &&
+        data.problemDescription is string && data.problemDescription.size() >= 3 && data.problemDescription.size() <= 1000 &&
+        data.chatSessionId is string && data.chatSessionId.size() <= 128 && data.chatSessionId.matches('^[a-zA-Z0-9_\\-]*$') &&
+        isValidStatus(data.status) &&
+        data.source in ['ai_chatbot', 'web_form', 'demo_seed'] &&
+        data.isDemo is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 2000)) &&
+        (!('calendarEventId' in data) || (data.calendarEventId is string && data.calendarEventId.size() <= 256));
+    }
+
+    function isValidBookingCreate(data, docId) {
+      return data.keys().hasAll([
+        'bookingId', 'customerName', 'phone', 'service', 'vehicleMake',
+        'vehicleModel', 'vehicleYear', 'vehicleType', 'pickupAddress',
+        'destination', 'preferredDate', 'preferredTime', 'problemDescription',
+        'chatSessionId', 'status', 'source', 'isDemo', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'bookingId', 'customerName', 'phone', 'service', 'vehicleMake',
+        'vehicleModel', 'vehicleYear', 'vehicleType', 'pickupAddress',
+        'destination', 'preferredDate', 'preferredTime', 'problemDescription',
+        'chatSessionId', 'status', 'source', 'isDemo', 'internalNotes',
+        'calendarEventId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.bookingId == docId &&
+      ((data.source in ['ai_chatbot', 'web_form'] && data.status == 'pending') ||
+        (isAdmin() && data.source == 'demo_seed' && data.isDemo == true && isValidStatus(data.status))) &&
+      data.createdAt == request.time &&
+      data.updatedAt == request.time &&
+      isValidBookingCore(data);
+    }
+
+    function isValidBookingUpdate(data) {
+      return isValidBookingCore(data) &&
+        data.bookingId == existing().bookingId &&
+        data.createdAt == existing().createdAt &&
+        data.source == existing().source &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidStatusLookupCreate(data, docId) {
+      return data.keys().hasAll(['bookingId', 'status', 'service', 'preferredDate', 'preferredTime', 'isDemo', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['bookingId', 'status', 'service', 'preferredDate', 'preferredTime', 'isDemo', 'createdAt', 'updatedAt']) &&
+        data.bookingId is string && data.bookingId == docId &&
+        (data.status == 'pending' || (isAdmin() && data.isDemo == true && isValidStatus(data.status))) &&
+        data['service'] is string && data['service'].size() >= 2 && data['service'].size() <= 80 &&
+        data.preferredDate is string && data.preferredDate.size() >= 4 && data.preferredDate.size() <= 20 &&
+        data.preferredTime is string && data.preferredTime.size() >= 2 && data.preferredTime.size() <= 20 &&
+        data.isDemo is bool &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidStatusLookupUpdate(data) {
+      return data.keys().hasAll(['bookingId', 'status', 'service', 'preferredDate', 'preferredTime', 'isDemo', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['bookingId', 'status', 'service', 'preferredDate', 'preferredTime', 'isDemo', 'createdAt', 'updatedAt']) &&
+        data.bookingId == existing().bookingId &&
+        isValidStatus(data.status) &&
+        data['service'] is string && data['service'].size() >= 2 && data['service'].size() <= 80 &&
+        data.preferredDate is string && data.preferredDate.size() >= 4 && data.preferredDate.size() <= 20 &&
+        data.preferredTime is string && data.preferredTime.size() >= 2 && data.preferredTime.size() <= 20 &&
+        data.isDemo == existing().isDemo &&
+        data.createdAt == existing().createdAt &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidChatSession(data, docId) {
+      return data.keys().hasAll([
+        'sessionId', 'sessionToken', 'intent', 'isEmergency',
+        'bookingId', 'summary', 'messages', 'isDemo', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'sessionId', 'sessionToken', 'intent', 'isEmergency',
+        'bookingId', 'summary', 'messages', 'isDemo', 'createdAt', 'updatedAt'
+      ]) &&
+      data.sessionId is string && data.sessionId == docId && data.sessionId.size() <= 128 &&
+      data.sessionToken is string && data.sessionToken.size() >= 8 && data.sessionToken.size() <= 128 && data.sessionToken.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.intent is string && data.intent.size() <= 64 &&
+      data.isEmergency is bool &&
+      data.bookingId is string && data.bookingId.size() <= 64 &&
+      data.summary is string && data.summary.size() <= 2000 &&
+      data.messages is list && data.messages.size() <= 60 &&
+      (data.messages.size() == 0 || data.messages[0] is map) &&
+      data.isDemo is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidBusinessSettings(data) {
+      return data.keys().hasAll(['demoMode', 'emailNotificationsEnabled', 'emailProviderStatus', 'enabledServices', 'updatedAt']) &&
+        data.keys().hasOnly(['demoMode', 'emailNotificationsEnabled', 'emailProviderStatus', 'enabledServices', 'updatedBy', 'updatedAt']) &&
+        data.demoMode is bool &&
+        data.emailNotificationsEnabled is bool &&
+        data.emailProviderStatus is string && data.emailProviderStatus.size() <= 120 &&
+        data.enabledServices is map &&
+        data.enabledServices.size() <= 20 &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128)) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAdminUser(data, docId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == docId &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.role in ['owner', 'dispatcher'] &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidAnalyticsEvent(data, docId) {
+      return data.keys().hasAll(['eventId', 'eventType', 'pagePath', 'serviceSlug', 'isDemo', 'createdAt']) &&
+        data.keys().hasOnly(['eventId', 'eventType', 'pagePath', 'serviceSlug', 'isDemo', 'createdAt']) &&
+        data.eventId is string && data.eventId == docId &&
+        data.eventType in [
+          'homepage_visit', 'service_page_view', 'call_click',
+          'chatbot_open', 'chatbot_conversation', 'booking_form_start',
+          'booking_submission', 'booking_success'
+        ] &&
+        data.pagePath is string && data.pagePath.size() <= 120 &&
+        data.serviceSlug is string && data.serviceSlug.size() <= 80 &&
+        data.isDemo is bool &&
+        data.createdAt == request.time;
+    }
+
+    // 3. Collection Rules
+
+    // Startup connection test document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Customer bookings (PII isolated strictly to authorized admins on read/update/delete)
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(bookingId) &&
+        isValidBookingCreate(incoming(), bookingId) &&
+        existsAfter(/databases/$(database)/documents/booking_status_lookup/$(bookingId));
+      allow update: if isValidId(bookingId) &&
+        isAdmin() &&
+        isValidBookingUpdate(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'calendarEventId', 'updatedAt']);
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // PII-free public booking status lookup
+    match /booking_status_lookup/{bookingId} {
+      allow get: if isValidId(bookingId);
+      allow list: if false;
+      allow create: if isValidId(bookingId) && isValidStatusLookupCreate(incoming(), bookingId);
+      allow update: if isValidId(bookingId) &&
+        isAdmin() &&
+        isValidStatusLookupUpdate(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // AI Chatbot sessions (PII isolated to admins for reads; token-gated updates)
+    match /chat_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(sessionId) &&
+        isValidChatSession(incoming(), sessionId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId) &&
+        isValidChatSession(incoming(), sessionId) &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().sessionToken == existing().sessionToken &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'intent', 'isEmergency', 'bookingId', 'summary', 'messages', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    // Configurable business settings (service toggles + demo mode)
+    match /business_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isValidId(settingId) && isAdmin() && isValidBusinessSettings(incoming());
+      allow update: if isValidId(settingId) && isAdmin() && isValidBusinessSettings(incoming());
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // Authorized admin accounts (no public registration)
+    match /admin_users/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming(), uid) && incoming().createdAt == request.time;
+      allow update: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming(), uid) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Privacy-safe analytics events
+    match /analytics_events/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming(), eventId);
+      allow update, delete: if false;
+    }
+  }
+}

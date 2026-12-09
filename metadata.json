@@ -1,0 +1,6 @@
+{
+  "name": "ZNT Towing",
+  "description": "24/7 vehicle towing and roadside assistance in Lake Stevens, WA. Request towing or roadside support online or via our virtual roadside assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

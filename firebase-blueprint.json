@@ -1,0 +1,393 @@
+{
+  "entities": {
+    "Booking": {
+      "title": "Booking",
+      "description": "A customer towing or roadside assistance request.",
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique booking reference ID."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Customer full name."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 40,
+          "description": "Customer contact phone number."
+        },
+        "service": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Requested towing or roadside service."
+        },
+        "vehicleMake": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "vehicleModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "vehicleYear": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10
+        },
+        "vehicleType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "pickupAddress": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "preferredDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "preferredTime": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20
+        },
+        "problemDescription": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1000
+        },
+        "chatSessionId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "contacted", "declined", "completed", "cancelled"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["ai_chatbot", "web_form", "demo_seed"]
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "internalNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "calendarEventId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bookingId",
+        "customerName",
+        "phone",
+        "service",
+        "vehicleMake",
+        "vehicleModel",
+        "vehicleYear",
+        "vehicleType",
+        "pickupAddress",
+        "destination",
+        "preferredDate",
+        "preferredTime",
+        "problemDescription",
+        "chatSessionId",
+        "status",
+        "source",
+        "isDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BookingStatusLookup": {
+      "title": "BookingStatusLookup",
+      "description": "PII-free public booking status record keyed by bookingId.",
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "contacted", "declined", "completed", "cancelled"]
+        },
+        "service": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "preferredDate": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "preferredTime": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bookingId",
+        "status",
+        "service",
+        "preferredDate",
+        "preferredTime",
+        "isDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "Virtual roadside assistant conversation log and summary.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionToken": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "intent": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "isEmergency": {
+          "type": "boolean"
+        },
+        "bookingId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "messages": {
+          "type": "array",
+          "description": "Bounded array of conversation turns (max 60)."
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sessionId",
+        "sessionToken",
+        "intent",
+        "isEmergency",
+        "bookingId",
+        "summary",
+        "messages",
+        "isDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BusinessSettings": {
+      "title": "BusinessSettings",
+      "description": "Configurable ZNT Towing operational settings and service toggles.",
+      "type": "object",
+      "properties": {
+        "demoMode": {
+          "type": "boolean"
+        },
+        "emailNotificationsEnabled": {
+          "type": "boolean"
+        },
+        "emailProviderStatus": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "enabledServices": {
+          "type": "object",
+          "properties": {}
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "demoMode",
+        "emailNotificationsEnabled",
+        "emailProviderStatus",
+        "enabledServices",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin account registry keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "dispatcher"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Privacy-safe operational telemetry event (no customer PII).",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "homepage_visit",
+            "service_page_view",
+            "call_click",
+            "chatbot_open",
+            "chatbot_conversation",
+            "booking_form_start",
+            "booking_submission",
+            "booking_success"
+          ]
+        },
+        "pagePath": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "serviceSlug": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["eventId", "eventType", "pagePath", "serviceSlug", "isDemo", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Customer towing and roadside booking requests containing PII (admin read/update only)."
+    },
+    "/booking_status_lookup/{bookingId}": {
+      "schema": { "$ref": "#/entities/BookingStatusLookup" },
+      "description": "PII-free booking reference lookup for customers checking request status."
+    },
+    "/chat_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "AI Virtual Roadside Assistant session history and summary (admin read only)."
+    },
+    "/business_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/BusinessSettings" },
+      "description": "Publicly readable service availability toggles and demo mode configuration."
+    },
+    "/admin_users/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Explicitly authorized admin accounts."
+    },
+    "/analytics_events/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Conversion and traffic metrics with zero PII."
+    }
+  }
+}
