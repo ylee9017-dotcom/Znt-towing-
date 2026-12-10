@@ -5,16 +5,15 @@ import { BUSINESS_INFO } from '@/lib/business';
 import { ServiceCatalogSection } from '@/components/ServiceCatalogSection';
 import { BookingForm } from '@/components/BookingForm';
 
-export const metadata: Metadata = {
+import { buildPageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPageMetadata({
   title: 'Towing Services | ZNT Towing Lake Stevens, WA',
   description:
     'Vehicle towing, emergency towing, and scheduled vehicle transport in Lake Stevens, Marysville, Everett, and Snohomish County. Listed hours: 24 hours, 7 days.',
-  openGraph: {
-    title: 'Towing Services | ZNT Towing Lake Stevens, WA',
-    description:
-      'Submit a vehicle towing, emergency towing, or vehicle transport request in Lake Stevens and Snohomish County.',
-  },
-};
+  path: '/towing-services',
+  image: '/images/service-vehicle-towing.jpg',
+});
 
 export default function TowingServicesPage() {
   return (

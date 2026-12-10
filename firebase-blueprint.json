@@ -262,6 +262,10 @@
           "type": "string",
           "maxLength": 120
         },
+        "notificationEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
         "enabledServices": {
           "type": "object",
           "properties": {}

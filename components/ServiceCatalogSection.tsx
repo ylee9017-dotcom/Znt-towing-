@@ -57,7 +57,10 @@ export function ServiceCatalogSection({
                   isEnabled ? 'hover:shadow-lg' : 'opacity-75'
                 }`}
               >
-                <div className="relative h-48 bg-[#101D31] overflow-hidden shrink-0">
+                <Link
+                  href={`/services/${service.slug}`}
+                  className="relative h-48 bg-[#101D31] overflow-hidden shrink-0 block group"
+                >
                   <Image
                     src={service.image}
                     alt={`${service.name} by ZNT Towing in Lake Stevens, WA`}
@@ -65,27 +68,37 @@ export function ServiceCatalogSection({
                     priority={priorityImages && index < 3}
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     referrerPolicy="no-referrer"
-                    className="object-cover"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                   <div
-                    className="absolute inset-0 bg-gradient-to-t from-[#101D31]/80 via-[#101D31]/20 to-transparent"
+                    className="absolute inset-0 bg-gradient-to-t from-[#101D31]/85 via-[#101D31]/20 to-transparent"
                     aria-hidden="true"
                   />
                   <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2">
-                    <h3 className="font-display text-2xl font-bold text-white tracking-tight">
+                    <h3 className="font-display text-2xl font-bold text-white tracking-tight group-hover:text-[#E7A52D] transition-colors">
                       {service.name}
                     </h3>
                     <span className="text-xs font-medium text-[#E7A52D] shrink-0">
                       {service.category === 'towing' ? 'Towing' : 'Roadside'}
                     </span>
                   </div>
-                </div>
+                </Link>
 
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                   <div className="space-y-3">
                     <p className="text-sm text-slate-700 leading-relaxed">
                       {showAllDetails ? service.detailedDescription : service.shortDescription}
                     </p>
+
+                    <div>
+                      <Link
+                        href={`/services/${service.slug}`}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#29394D] hover:text-[#101D31] hover:underline"
+                      >
+                        <span>{service.name} Guide &amp; FAQ</span>
+                        <ArrowRight className="w-3 h-3 text-[#E7A52D]" aria-hidden="true" />
+                      </Link>
+                    </div>
 
                     {showAllDetails && (
                       <div className="pt-1">

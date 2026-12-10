@@ -3,16 +3,14 @@ import { Clock, MapPin, Phone } from 'lucide-react';
 import { BUSINESS_INFO } from '@/lib/business';
 import { BookingForm } from '@/components/BookingForm';
 
-export const metadata: Metadata = {
-  title: 'Contact & Request Service | ZNT Towing Lake Stevens, WA',
+import { buildPageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Contact & Service Guide | ZNT Towing Lake Stevens, WA',
   description:
-    'Contact ZNT Towing at +1 (425) 524-8826 or 11324 21st Pl NE, Lake Stevens, WA 98258. Submit an online towing request or check your booking reference status.',
-  openGraph: {
-    title: 'Contact ZNT Towing | Lake Stevens, WA',
-    description:
-      'Call (425) 524-8826 or submit an online towing/roadside booking request 24/7.',
-  },
-};
+    'Contact ZNT Towing at +1 (425) 524-8826 or 11324 21st Pl NE, Lake Stevens, WA 98258. Organize your towing or roadside vehicle details before calling 24/7.',
+  path: '/contact',
+});
 
 export default async function ContactPage({
   searchParams,

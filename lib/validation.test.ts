@@ -3,8 +3,19 @@ import assert from 'node:assert/strict';
 import {
   formatBusinessDateTime,
   generateBookingId,
+  getDefaultBusinessSettings,
   getDefaultEnabledServices,
+  SERVICE_AREAS,
+  SERVICE_CATALOG,
 } from './business';
+import {
+  buildFaqSchema,
+  buildLocalBusinessSchema,
+  buildLocationSchema,
+  buildPageMetadata,
+  buildServiceSchema,
+  getAllRoutes,
+} from './seo';
 import {
   detectImmediateDanger,
   FIELD_LIMITS,
@@ -73,7 +84,7 @@ test('validateBookingPayload allows roadside assistance without destination', ()
   assert.equal(result.valid, true);
 });
 
-test('validateBookingPayload blocks disabled service in business_settings', () => {
+test('validateBookingPayload blocks disabled service in business settings', () => {
   const enabled = getDefaultEnabledServices();
   enabled['vehicle-diagnostics'] = false;
 
@@ -100,6 +111,12 @@ test('validateBookingPayload blocks disabled service in business_settings', () =
   }
 });
 
+test('getDefaultBusinessSettings enables all services by default', () => {
+  const settings = getDefaultBusinessSettings();
+  assert.equal(settings.enabledServices['vehicle-towing'], true);
+  assert.equal(settings.enabledServices['roadside-assistance'], true);
+});
+
 test('generateBookingId generates unique valid IDs', () => {
   const id1 = generateBookingId(new Date('2026-12-08T16:00:00-08:00'));
   const id2 = generateBookingId(new Date('2026-12-08T16:00:00-08:00'));
@@ -123,4 +140,49 @@ test('formatBusinessDateTime formats in Pacific Time (America/Los_Angeles)', () 
   const formatted = formatBusinessDateTime('2026-12-09T00:39:00.000Z');
   assert.match(formatted, /Dec 08, 2026/);
   assert.match(formatted, /PST|PDT/);
+});
+
+test('SERVICE_CATALOG uses unique images across every service and never duplicates hero banner', () => {
+  const images = SERVICE_CATALOG.map((service) => service.image);
+  const uniqueImages = new Set(images);
+  assert.equal(uniqueImages.size, SERVICE_CATALOG.length);
+  assert.equal(uniqueImages.has('/images/hero-flatbed.jpg'), false);
+});
+
+test('getAllRoutes exposes 20+ unique crawlable URLs across services, locations, and guides', () => {
+  const routes = getAllRoutes();
+  assert.ok(routes.length >= 26, `Expected at least 26 routes, got ${routes.length}`);
+  const paths = routes.map((r) => r.path);
+  assert.equal(new Set(paths).size, routes.length);
+});
+
+test('Every service and Snohomish County location builds valid AEO/GEO schemas and metadata', () => {
+  const businessSchema = buildLocalBusinessSchema();
+  assert.equal(businessSchema.telephone, '+1 (425) 524-8826');
+  assert.equal(businessSchema.hasOfferCatalog.itemListElement.length, SERVICE_CATALOG.length);
+
+  for (const service of SERVICE_CATALOG) {
+    assert.ok(service.quickAnswer.length > 40);
+    assert.ok(service.faqs.length >= 3);
+    const schema = buildServiceSchema(service);
+    assert.equal(schema['@type'], 'Service');
+    const faqSchema = buildFaqSchema(service.faqs);
+    assert.equal(faqSchema['@type'], 'FAQPage');
+  }
+
+  for (const area of SERVICE_AREAS) {
+    assert.ok(area.quickAnswer.length > 40);
+    assert.ok(area.faqs.length >= 3);
+    const locSchema = buildLocationSchema(area);
+    assert.equal(locSchema['@type'], 'AutomotiveBusiness');
+    const meta = buildPageMetadata({
+      title: `Towing in ${area.cityTitle}`,
+      description: area.quickAnswer,
+      path: `/locations/${area.id}`,
+      lat: area.lat,
+      lng: area.lng,
+    });
+    assert.ok(meta.alternates?.canonical);
+    assert.ok(meta.other?.['geo.position']);
+  }
 });

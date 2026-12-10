@@ -4,18 +4,20 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'motion/react';
 import {
+  ArrowRight,
   CheckCircle2,
   Clock,
   ExternalLink,
+  HelpCircle,
   MapPin,
   MessageSquare,
   Phone,
   ShieldCheck,
 } from 'lucide-react';
-import { BUSINESS_INFO } from '@/lib/business';
+import { BUSINESS_INFO, SERVICE_AREAS } from '@/lib/business';
 import { useAppContext } from './AppProviders';
 import { ServiceCatalogSection } from './ServiceCatalogSection';
-import { TowTruck3DShowcase } from './TowTruck3DShowcase';
+import { RecoveryShowcase2D } from './RecoveryShowcase2D';
 import { ServiceAreasMap } from './ServiceAreasMap';
 import { BookingForm } from './BookingForm';
 
@@ -58,7 +60,7 @@ export function HomePageContent() {
             </h1>
 
             <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-xl">
-              ZNT Towing provides 24/7 vehicle towing, emergency recovery intake, jump-starts, flat tire help, fuel delivery, and lockout assistance across Lake Stevens and Snohomish County.
+              ZNT Towing provides 24/7 vehicle towing, emergency recovery, jump-starts, flat tire help, fuel delivery, and lockout assistance across Lake Stevens and Snohomish County.
             </p>
 
             <div className="flex flex-wrap items-center gap-3.5 pt-2">
@@ -80,7 +82,7 @@ export function HomePageContent() {
                 className="min-h-[52px] inline-flex items-center justify-center gap-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/25 font-semibold text-base px-6 py-3.5 rounded-lg transition-colors"
               >
                 <MessageSquare className="w-5 h-5 text-[#E7A52D] shrink-0" aria-hidden="true" />
-                <span>Request Tow via AI Assistant</span>
+                <span>Ask AI Roadside Assistant</span>
               </button>
             </div>
 
@@ -102,7 +104,7 @@ export function HomePageContent() {
       <ServiceCatalogSection
         category="all"
         title="Complete Towing & Roadside Services"
-        subtitle="Select any service below to request help through our AI roadside assistant or web request form."
+        subtitle="Explore our towing and roadside services below, ask our AI assistant questions, or organize your vehicle details before calling."
       />
 
       {/* 3. Why Choose ZNT Towing */}
@@ -113,7 +115,7 @@ export function HomePageContent() {
               Why Choose ZNT Towing
             </p>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#101D31] tracking-tight">
-              Clear Communication From Request to Confirmation
+              Clear Communication From Call to Recovery
             </h2>
           </div>
 
@@ -121,10 +123,10 @@ export function HomePageContent() {
             <div className="bg-[#F4F6F8] border border-slate-200 rounded-xl p-6 space-y-2.5">
               <Clock className="w-6 h-6 text-[#E7A52D]" aria-hidden="true" />
               <h3 className="font-display text-2xl font-bold text-[#101D31]">
-                24/7 Request Intake
+                24/7 Direct Line
               </h3>
               <p className="text-sm text-slate-700 leading-relaxed">
-                Listed operating hours are 24 hours, 7 days a week. Call {BUSINESS_INFO.phoneDisplay} directly or submit your vehicle and location details online any time.
+                Listed operating hours are 24 hours, 7 days a week. Call {BUSINESS_INFO.phoneDisplay} directly any time for immediate towing and roadside coordination.
               </p>
             </div>
 
@@ -141,18 +143,18 @@ export function HomePageContent() {
             <div className="bg-[#F4F6F8] border border-slate-200 rounded-xl p-6 space-y-2.5">
               <ShieldCheck className="w-6 h-6 text-[#E7A52D]" aria-hidden="true" />
               <h3 className="font-display text-2xl font-bold text-[#101D31]">
-                Transparent Pending Review
+                Prepared Roadside Intake
               </h3>
               <p className="text-sm text-slate-700 leading-relaxed">
-                Every online request receives a unique reference ID with Pending status so you always know what has been submitted while ZNT Towing reviews and confirms dispatch.
+                Use our AI roadside assistant or summary checklist to organize your vehicle, pickup street, and drop-off address clearly before calling our dispatch line.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4. Interactive 3D Showcase */}
-      <TowTruck3DShowcase />
+      {/* 4. Interactive 2D Equipment & Recovery Showcase */}
+      <RecoveryShowcase2D />
 
       {/* 5. AI Chatbot Introduction */}
       <section className="py-16 lg:py-20 bg-[#F4F6F8]">
@@ -163,15 +165,15 @@ export function HomePageContent() {
                 ZNT Virtual Roadside Assistant
               </p>
               <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-                Guided Roadside Intake Without Long Forms
+                Instant Service Answers &amp; Guided Intake
               </h2>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                Tell our virtual roadside assistant what happened in plain English. It asks one or two clear questions at a time, checks for immediate roadway danger, shows your full summary for review, and returns a live booking reference once saved.
+                Ask our virtual roadside assistant what service fits your situation in plain English. It answers questions about Lake Stevens coverage, checks for roadway emergencies, and helps organize your vehicle details before you call.
               </p>
               <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-slate-200 pt-1">
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#E7A52D] shrink-0" aria-hidden="true" />
-                  <span>Captures vehicle & location step-by-step</span>
+                  <span>Answers towing &amp; roadside questions</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#E7A52D] shrink-0" aria-hidden="true" />
@@ -179,11 +181,11 @@ export function HomePageContent() {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#E7A52D] shrink-0" aria-hidden="true" />
-                  <span>Requires explicit summary confirmation</span>
+                  <span>Organizes vehicle &amp; location details</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#E7A52D] shrink-0" aria-hidden="true" />
-                  <span>Issues unique tracking reference ID</span>
+                  <span>Connects you cleanly to our direct line</span>
                 </li>
               </ul>
             </div>
@@ -203,11 +205,11 @@ export function HomePageContent() {
               <button
                 type="button"
                 onClick={() =>
-                  openAssistantWithPrompt('I need a tow truck right now in Lake Stevens.')
+                  openAssistantWithPrompt('What towing and roadside services do you cover in Lake Stevens?')
                 }
                 className="min-h-[46px] inline-flex items-center justify-center gap-2 bg-[#29394D] hover:bg-[#354861] text-white font-semibold text-sm px-6 py-3 rounded-lg transition-colors"
               >
-                <span>Quick Start: Need a Tow Truck</span>
+                <span>Ask About Coverage &amp; Services</span>
               </button>
             </div>
           </div>
@@ -223,7 +225,7 @@ export function HomePageContent() {
                 Customer Feedback
               </p>
               <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#101D31] tracking-tight">
-                Verified Yelp Listing & Owner-Approved Reviews
+                Verified Yelp Listing &amp; Owner-Approved Reviews
               </h2>
               <p className="mt-2.5 text-sm sm:text-base text-slate-700 leading-relaxed">
                 We never publish fabricated reviews. Read public customer reviews directly on Yelp or view the approved testimonial slots below once authorized by the owner.
@@ -278,7 +280,60 @@ export function HomePageContent() {
       {/* 7. Service Areas Interactive Map */}
       <ServiceAreasMap />
 
-      {/* 8. Contact & Online Request Section */}
+      {/* 7B. Local Snohomish County City Guides & AEO Answers */}
+      <section className="py-12 bg-white border-t border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-[#29394D] mb-1.5">
+                Local Guides &amp; Direct Answers
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#101D31]">
+                Snohomish County Cities &amp; Roadside Answers
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/faq"
+                className="inline-flex items-center gap-1.5 bg-[#F4F6F8] hover:bg-slate-200 border border-slate-200 text-[#101D31] text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors"
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-[#E7A52D]" aria-hidden="true" />
+                <span>Towing FAQ</span>
+              </Link>
+              <Link
+                href="/roadside-safety"
+                className="inline-flex items-center gap-1.5 bg-[#F4F6F8] hover:bg-slate-200 border border-slate-200 text-[#101D31] text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors"
+              >
+                <span>Roadside Safety Guide</span>
+              </Link>
+              <Link
+                href="/vehicle-preparation-guide"
+                className="inline-flex items-center gap-1.5 bg-[#F4F6F8] hover:bg-slate-200 border border-slate-200 text-[#101D31] text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors"
+              >
+                <span>Vehicle Prep Checklist</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {SERVICE_AREAS.map((area) => (
+              <Link
+                key={area.id}
+                href={`/locations/${area.id}`}
+                className="bg-[#F4F6F8] hover:bg-slate-100 border border-slate-200 hover:border-[#101D31] rounded-lg px-4 py-3 flex items-center justify-between gap-2 transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#101D31] truncate">{area.cityTitle}</p>
+                  <p className="text-xs text-slate-600 truncate">{area.corridors}</p>
+                </div>
+                <ArrowRight className="w-4 h-4 text-[#E7A52D] shrink-0" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 8. Contact & Request Summary Section */}
       <section className="py-16 lg:py-20 bg-[#F4F6F8] border-t border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <BookingForm />

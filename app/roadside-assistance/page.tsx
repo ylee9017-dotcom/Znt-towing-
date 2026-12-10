@@ -5,16 +5,15 @@ import { BUSINESS_INFO } from '@/lib/business';
 import { ServiceCatalogSection } from '@/components/ServiceCatalogSection';
 import { BookingForm } from '@/components/BookingForm';
 
-export const metadata: Metadata = {
+import { buildPageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPageMetadata({
   title: 'Roadside Assistance | ZNT Towing Lake Stevens, WA',
   description:
     'Jump-start assistance, flat tire help, emergency fuel delivery, vehicle lockout, and preliminary diagnostics in Lake Stevens, WA. Call (425) 524-8826.',
-  openGraph: {
-    title: 'Roadside Assistance | ZNT Towing Lake Stevens, WA',
-    description:
-      'Request jump-starts, flat tire help, fuel delivery, lockouts, and diagnostics in Lake Stevens and Snohomish County.',
-  },
-};
+  path: '/roadside-assistance',
+  image: '/images/service-roadside.jpg',
+});
 
 export default function RoadsideAssistancePage() {
   return (

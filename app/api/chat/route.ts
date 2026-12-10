@@ -3,24 +3,15 @@ import { Type } from '@google/genai';
 import {
   BUSINESS_INFO,
   formatBusinessDateTime,
-  generateBookingId,
   getBusinessTodayIso,
+  SERVICE_AREAS,
   SERVICE_CATALOG,
 } from '@/lib/business';
-import {
-  createBookingAtomicInFirestore,
-  getBusinessSettingsFromFirestore,
-  logAnalyticsEventInFirestore,
-  upsertChatSessionInFirestore,
-} from '@/lib/firestoreRest';
 import { getGeminiClient } from '@/lib/gemini';
-import { dispatchOwnerBookingNotification } from '@/lib/notifications';
 import {
   BookingInput,
   detectImmediateDanger,
-  FIELD_LIMITS,
   sanitizeText,
-  validateBookingPayload,
 } from '@/lib/validation';
 
 interface ChatTurnInput {
@@ -30,8 +21,6 @@ interface ChatTurnInput {
 }
 
 interface ChatApiRequest {
-  sessionId: string;
-  sessionToken: string;
   messages: ChatTurnInput[];
   collectedFields?: Partial<BookingInput>;
 }
@@ -42,7 +31,7 @@ const RESPONSE_SCHEMA = {
     reply: {
       type: Type.STRING,
       description:
-        'Natural, helpful reply to the customer. Ask at most 1 or 2 related questions per turn.',
+        'Natural, helpful reply to the customer answering their question or guiding them. Ask at most 1 or 2 related questions per turn.',
     },
     intent: {
       type: Type.STRING,
@@ -71,23 +60,10 @@ const RESPONSE_SCHEMA = {
         problemDescription: { type: Type.STRING },
       },
     },
-    missingRequiredFields: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-    },
     readyForConfirmation: {
       type: Type.BOOLEAN,
       description:
-        'True only when all required booking fields are collected and you have presented a complete summary asking the user to confirm.',
-    },
-    userConfirmedSubmission: {
-      type: Type.BOOLEAN,
-      description:
-        'True ONLY when a complete summary was already shown in an earlier turn and the user explicitly confirmed in their latest message to submit the booking.',
-    },
-    summary: {
-      type: Type.STRING,
-      description: 'Short 1-2 sentence summary of the conversation for dispatch records.',
+        'True once key intake details (service, pickup location, vehicle info, and contact info) are gathered and summarized so the customer can call ZNT Towing directly.',
     },
   },
   required: [
@@ -95,10 +71,7 @@ const RESPONSE_SCHEMA = {
     'intent',
     'isEmergencyDanger',
     'collectedFields',
-    'missingRequiredFields',
     'readyForConfirmation',
-    'userConfirmedSubmission',
-    'summary',
   ],
 };
 
@@ -110,16 +83,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
   }
 
-  const sessionId = sanitizeText(body.sessionId, FIELD_LIMITS.idMax);
-  const sessionToken = sanitizeText(body.sessionToken, FIELD_LIMITS.idMax);
-  if (
-    !FIELD_LIMITS.idRegex.test(sessionId) ||
-    !FIELD_LIMITS.idRegex.test(sessionToken) ||
-    !Array.isArray(body.messages) ||
-    body.messages.length === 0
-  ) {
+  if (!Array.isArray(body.messages) || body.messages.length === 0) {
     return NextResponse.json(
-      { error: 'Valid sessionId, sessionToken, and messages are required.' },
+      { error: 'At least one message is required.' },
       { status: 400 }
     );
   }
@@ -134,13 +100,14 @@ export async function POST(req: NextRequest) {
     [...sanitizedMessages].reverse().find((m) => m.role === 'user')?.text ?? '';
   const immediateDanger = detectImmediateDanger(latestUserText);
 
-  const settings = await getBusinessSettingsFromFirestore();
-  const enabledList = SERVICE_CATALOG.filter(
-    (s) => settings.enabledServices[s.slug] !== false
-  ).map((s) => `${s.name}${s.requiresDestination ? ' (destination required)' : ' (roadside)'}`);
-  const disabledList = SERVICE_CATALOG.filter(
-    (s) => settings.enabledServices[s.slug] === false
-  ).map((s) => s.name);
+  const serviceSummary = SERVICE_CATALOG.map(
+    (s) =>
+      `- ${s.name} (${s.requiresDestination ? 'Towing / Transport — pickup & destination needed' : 'Roadside Assistance'}): ${s.shortDescription}`
+  ).join('\n');
+
+  const areasSummary = SERVICE_AREAS.map(
+    (a) => `${a.name} (${a.corridors})`
+  ).join('; ');
 
   const todayIso = getBusinessTodayIso(new Date());
   const nowPacific = formatBusinessDateTime(new Date());
@@ -155,31 +122,18 @@ VERIFIED BUSINESS FACTS (NEVER INVENT OTHERS):
 - Listed hours: ${BUSINESS_INFO.hours}
 - Tagline: "${BUSINESS_INFO.tagline}"
 - Business timezone: America/Los_Angeles (Current Pacific Time: ${nowPacific}, Today's date: ${todayIso})
-- Currently enabled services: ${enabledList.join(', ')}
-${disabledList.length > 0 ? `- Currently disabled services (do not book these): ${disabledList.join(', ')}` : ''}
+- Primary service areas: ${areasSummary}
 
-STRICT TRUTHFULNESS & SAFETY RULES:
-1. NEVER invent or promise: pricing, rates, ETA/arrival times, confirmed dispatch availability, fleet size, owner identity, company history, or licenses/insurance. If asked for price or arrival time, politely explain that ZNT Towing confirms pricing and dispatch availability directly when they review the request or by calling ${BUSINESS_INFO.phoneDisplay}.
-2. IMMEDIATE DANGER RULE: If the customer indicates anyone is injured, trapped, a fire/smoke hazard, or they are stranded in active dangerous traffic, set isEmergencyDanger=true and FIRST advise them to move to safety if possible and call 911 / local emergency services immediately.
-3. CONVERSATIONAL BOOKING COLLECTION (Ask 1 or 2 related questions at a time — NEVER overwhelm with a long form):
-   Required fields to collect before booking:
-   1. customerName (Customer name)
-   2. phone (Contact phone number)
-   3. service (Must match one of the enabled services above)
-   4. vehicleMake
-   5. vehicleModel
-   6. vehicleYear (4-digit year)
-   7. vehicleType (e.g., Sedan, SUV / Crossover, Pickup Truck, Van / Minivan, Coupe / Sports, Motorcycle, Commercial Van / Box, Other)
-   8. pickupAddress (Pickup street address, highway milepost/exit, or intersection + city)
-   9. destination (Required for towing & vehicle transport requests; optional/empty string for roadside-only assistance)
-   10. preferredDate (YYYY-MM-DD, default to ${todayIso} if customer says "now", "ASAP", or "today")
-   11. preferredTime (e.g., "ASAP" or HH:MM)
-   12. problemDescription (Brief description of what happened)
-4. CONFIRMATION STEP:
-   - Once all required fields are gathered, present a clear bulleted summary of ALL collected details and ask the customer to confirm before submitting. Set readyForConfirmation=true and userConfirmedSubmission=false.
-   - ONLY set userConfirmedSubmission=true when the summary was already shown in a previous assistant message AND the customer explicitly replies confirming submission (e.g. "Yes", "Looks good", "Submit it", "Confirm").
-   - Never claim a booking is already saved in your reply unless the server inserts it. Do NOT invent a booking ID yourself.
-5. Merge any previously collected fields provided below with new facts from the conversation without erasing already-collected fields unless the user corrects them.
+SERVICES OFFERED:
+${serviceSummary}
+
+IMPORTANT ASSISTANT ROLE (Q&A & INTAKE PREPARATION ONLY — NO ONLINE BOOKING):
+1. Answer questions clearly and naturally about ZNT Towing's services, Lake Stevens / Snohomish County service areas, operating hours, and what details drivers should have ready.
+2. This chat assistant does NOT submit bookings, save records to a database, or dispatch trucks online. NEVER claim that a booking has been submitted, saved, scheduled, or confirmed in a system, and NEVER invent a booking reference ID.
+3. NEVER invent or promise: pricing, rates, ETA/arrival times, confirmed dispatch availability, fleet size, owner identity, company history, or licenses/insurance. If asked about pricing or arrival times, explain politely that ZNT Towing provides pricing and dispatch availability directly when you call ${BUSINESS_INFO.phoneDisplay}.
+4. IMMEDIATE DANGER RULE: If the customer mentions anyone is injured, trapped, fire/smoke, or active highway danger, set isEmergencyDanger=true and FIRST advise them to move to safety and call 911 immediately.
+5. HELPFUL INTAKE PREPARATION: If the customer wants help preparing a request for a tow or roadside service, ask 1 or 2 friendly, concise questions at a time to help organize their key details (what service they need, vehicle year/make/model, pickup location, destination if towing, and best callback name/phone). Once key details are collected, present a neat summary and set readyForConfirmation=true, clearly instructing them to call ${BUSINESS_INFO.phoneDisplay} to dispatch directly.
+6. Preserve any previously collected fields below unless the customer updates them.
 
 Previously collected fields:
 ${JSON.stringify(body.collectedFields ?? {})}
@@ -189,21 +143,41 @@ ${JSON.stringify(body.collectedFields ?? {})}
     .map((m) => `${m.role === 'user' ? 'Customer' : 'Assistant'}: ${m.text}`)
     .join('\n');
 
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
   try {
     const ai = getGeminiClient();
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: `Conversation so far:\n${transcript}\n\nRespond to the customer's latest message as JSON.`,
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: RESPONSE_SCHEMA,
-      },
-    });
+    const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
+    let rawText = '';
+    let lastError: unknown = null;
 
-    const rawText = (response.text ?? '').trim();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const model = modelsToTry[Math.min(attempt, modelsToTry.length - 1)];
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: `Conversation so far:\n${transcript}\n\nRespond to the customer's latest message as JSON.`,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: RESPONSE_SCHEMA,
+          },
+        });
+        rawText = (response.text ?? '').trim();
+        if (rawText) break;
+      } catch (err) {
+        lastError = err;
+        const status = (err as { status?: number })?.status;
+        const retryable = status === 503 || status === 429;
+        if (!retryable || attempt === 2) {
+          throw err;
+        }
+        await sleep(500 * Math.pow(2, attempt));
+      }
+    }
+
     if (!rawText) {
-      throw new Error('Empty response from Gemini API.');
+      throw lastError ?? new Error('Empty response from Gemini API.');
     }
 
     const parsed = JSON.parse(rawText) as {
@@ -211,17 +185,13 @@ ${JSON.stringify(body.collectedFields ?? {})}
       intent: string;
       isEmergencyDanger: boolean;
       collectedFields: Partial<BookingInput>;
-      missingRequiredFields: string[];
       readyForConfirmation: boolean;
-      userConfirmedSubmission: boolean;
-      summary: string;
     };
 
     const mergedFields: Partial<BookingInput> = {
       ...(body.collectedFields ?? {}),
       ...(parsed.collectedFields ?? {}),
     };
-    // Remove blank overwrites from empty schema defaults if prior value existed
     const mergedRecord = mergedFields as Record<string, unknown>;
     const parsedRecord = (parsed.collectedFields ?? {}) as Record<string, unknown>;
     const prevRecord = (body.collectedFields ?? {}) as Record<string, unknown>;
@@ -233,109 +203,12 @@ ${JSON.stringify(body.collectedFields ?? {})}
       }
     }
 
-    let createdBookingId = '';
-    let finalReply = parsed.reply;
-    let bookingStatus: string | null = null;
-    let submissionFailed = false;
-
-    if (immediateDanger && !parsed.isEmergencyDanger) {
-      parsed.isEmergencyDanger = true;
-    }
-
-    if (parsed.userConfirmedSubmission) {
-      const validation = validateBookingPayload(
-        {
-          ...mergedFields,
-          chatSessionId: sessionId,
-          source: 'ai_chatbot',
-        },
-        settings.enabledServices
-      );
-
-      if (!validation.valid) {
-        const missingList = Object.values(validation.errors).join(' ');
-        finalReply = `Before I can submit your request, I still need a few details: ${missingList}`;
-        parsed.readyForConfirmation = false;
-      } else {
-        const candidateBookingId = generateBookingId(new Date());
-        void logAnalyticsEventInFirestore({
-          eventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          eventType: 'booking_submission',
-          pagePath: '/chatbot',
-          serviceSlug: validation.data.service,
-          isDemo: settings.demoMode,
-        });
-
-        const dbResult = await createBookingAtomicInFirestore({
-          bookingId: candidateBookingId,
-          input: validation.data,
-          isDemo: settings.demoMode,
-        });
-
-        if (!dbResult.ok) {
-          submissionFailed = true;
-          finalReply = `I'm sorry — our online booking system could not save your request right now. Please call ZNT Towing directly at ${BUSINESS_INFO.phoneDisplay} so our team can help you right away.`;
-        } else {
-          createdBookingId = candidateBookingId;
-          bookingStatus = 'pending';
-          void logAnalyticsEventInFirestore({
-            eventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-            eventType: 'booking_success',
-            pagePath: '/chatbot',
-            serviceSlug: validation.data.service,
-            isDemo: settings.demoMode,
-          });
-          void dispatchOwnerBookingNotification({
-            bookingId: createdBookingId,
-            booking: validation.data,
-            isDemo: settings.demoMode,
-          });
-          finalReply = `Your request has been saved! Your booking reference is **${createdBookingId}** (Status: **Pending**${settings.demoMode ? ' — Demo Mode' : ''}). Please note that this is not a confirmed dispatch until ZNT Towing reviews and confirms it with you. If you need immediate help, please call ${BUSINESS_INFO.phoneDisplay}.`;
-        }
-      }
-    }
-
-    const updatedMessages = [
-      ...sanitizedMessages,
-      {
-        role: 'assistant' as const,
-        text: finalReply,
-        timestamp: new Date().toISOString(),
-      },
-    ];
-
-    void upsertChatSessionInFirestore({
-      sessionId,
-      sessionToken,
-      intent: parsed.intent || 'general_question',
-      isEmergency: Boolean(parsed.isEmergencyDanger || immediateDanger),
-      bookingId: createdBookingId,
-      summary: parsed.summary || 'Customer roadside conversation',
-      messages: updatedMessages,
-      isDemo: settings.demoMode,
-    });
-
-    if (sanitizedMessages.filter((m) => m.role === 'user').length === 1) {
-      void logAnalyticsEventInFirestore({
-        eventId: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        eventType: 'chatbot_conversation',
-        pagePath: '/chatbot',
-        serviceSlug: mergedFields.service || '',
-        isDemo: settings.demoMode,
-      });
-    }
-
     return NextResponse.json({
-      reply: finalReply,
+      reply: parsed.reply,
       intent: parsed.intent,
       isEmergencyDanger: Boolean(parsed.isEmergencyDanger || immediateDanger),
       collectedFields: mergedFields,
-      missingRequiredFields: parsed.missingRequiredFields ?? [],
-      readyForConfirmation: Boolean(parsed.readyForConfirmation) && !createdBookingId,
-      bookingId: createdBookingId || null,
-      bookingStatus,
-      submissionFailed,
-      isDemo: settings.demoMode,
+      readyForConfirmation: Boolean(parsed.readyForConfirmation),
     });
   } catch (err) {
     console.error('Gemini chat endpoint error:', err);
@@ -346,13 +219,17 @@ ${JSON.stringify(body.collectedFields ?? {})}
         intent: 'emergency_danger',
         isEmergencyDanger: true,
         collectedFields: body.collectedFields ?? {},
-        missingRequiredFields: [],
         readyForConfirmation: false,
-        bookingId: null,
-        bookingStatus: null,
-        submissionFailed: false,
-        isDemo: settings.demoMode,
       });
+    }
+    const status = (err as { status?: number })?.status;
+    if (status === 503 || status === 429) {
+      return NextResponse.json(
+        {
+          error: `Our virtual roadside assistant is experiencing temporary high demand. Please try again in a few seconds, or call ZNT Towing directly at ${BUSINESS_INFO.phoneDisplay}.`,
+        },
+        { status }
+      );
     }
     return NextResponse.json(
       {

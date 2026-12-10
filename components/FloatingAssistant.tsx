@@ -5,7 +5,7 @@ import Markdown from 'react-markdown';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
-  CheckCircle2,
+  ClipboardList,
   Loader2,
   MessageSquare,
   Phone,
@@ -49,7 +49,6 @@ function createRandomId(prefix: string): string {
 
 export function FloatingAssistant() {
   const {
-    settings,
     trackEvent,
     isAssistantOpen,
     setAssistantOpen,
@@ -57,8 +56,6 @@ export function FloatingAssistant() {
     clearAssistantStarterPrompt,
   } = useAppContext();
 
-  const [sessionId, setSessionId] = useState(() => createRandomId('sess'));
-  const [sessionToken, setSessionToken] = useState(() => createRandomId('tok'));
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'greeting',
@@ -70,8 +67,7 @@ export function FloatingAssistant() {
   const [collectedFields, setCollectedFields] = useState<Partial<BookingInput>>({});
   const [readyForConfirmation, setReadyForConfirmation] = useState(false);
   const [isEmergencyDanger, setIsEmergencyDanger] = useState(false);
-  const [createdBookingId, setCreatedBookingId] = useState<string | null>(null);
-  const [submissionFailed, setSubmissionFailed] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const [isSending, setIsSending] = useState(false);
 
@@ -103,7 +99,7 @@ export function FloatingAssistant() {
     setMessages(nextHistory);
     setInputValue('');
     setIsSending(true);
-    setSubmissionFailed(false);
+    setHasError(false);
     if (detectImmediateDanger(trimmed)) {
       setIsEmergencyDanger(true);
     }
@@ -113,8 +109,6 @@ export function FloatingAssistant() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sessionId,
-          sessionToken,
           messages: nextHistory.map((m) => ({
             role: m.role,
             text: m.text,
@@ -138,7 +132,7 @@ export function FloatingAssistant() {
             timestamp: new Date().toISOString(),
           },
         ]);
-        setSubmissionFailed(true);
+        setHasError(true);
         return;
       }
 
@@ -149,13 +143,6 @@ export function FloatingAssistant() {
         setIsEmergencyDanger(data.isEmergencyDanger);
       }
       setReadyForConfirmation(Boolean(data.readyForConfirmation));
-      if (data.bookingId) {
-        setCreatedBookingId(data.bookingId);
-        setReadyForConfirmation(false);
-      }
-      if (data.submissionFailed) {
-        setSubmissionFailed(true);
-      }
 
       setMessages((prev) => [
         ...prev,
@@ -167,7 +154,7 @@ export function FloatingAssistant() {
         },
       ]);
     } catch {
-      setSubmissionFailed(true);
+      setHasError(true);
       setMessages((prev) => [
         ...prev,
         {
@@ -195,8 +182,6 @@ export function FloatingAssistant() {
   }, [isAssistantOpen, assistantStarterPrompt]);
 
   const handleResetChat = () => {
-    setSessionId(createRandomId('sess'));
-    setSessionToken(createRandomId('tok'));
     setMessages([
       {
         id: 'greeting',
@@ -208,15 +193,20 @@ export function FloatingAssistant() {
     setCollectedFields({});
     setReadyForConfirmation(false);
     setIsEmergencyDanger(false);
-    setCreatedBookingId(null);
-    setSubmissionFailed(false);
+    setHasError(false);
   };
 
   const hasUserMessages = messages.some((m) => m.role === 'user');
+  const hasCollectedSummary = Boolean(
+    collectedFields.service ||
+      collectedFields.pickupAddress ||
+      collectedFields.vehicleMake ||
+      collectedFields.customerName
+  );
 
   return (
     <>
-      {/* Floating launcher button on desktop & tablet; mobile uses MobileActionBar + floating icon */}
+      {/* Floating launcher button on desktop & tablet */}
       {!isAssistantOpen && (
         <button
           type="button"
@@ -236,7 +226,7 @@ export function FloatingAssistant() {
               ZNT Virtual Roadside Assistant
             </span>
             <span className="block text-xs text-slate-300 leading-tight mt-0.5">
-              Start a tow or roadside request
+              Ask a question or prepare tow details
             </span>
           </span>
         </button>
@@ -261,7 +251,7 @@ export function FloatingAssistant() {
                   ZNT Virtual Roadside Assistant
                 </h2>
                 <p className="text-xs text-slate-300 truncate">
-                  Lake Stevens, WA · {settings.demoMode ? 'Demo Mode Active' : '24/7 Request Intake'}
+                  Lake Stevens, WA · Virtual Q&amp;A &amp; Intake Guide
                 </p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -330,11 +320,11 @@ export function FloatingAssistant() {
                 </div>
               ))}
 
-              {/* Quick Intent Chips before first user message */}
+              {/* Quick Intent Buttons before first user message */}
               {!hasUserMessages && (
                 <div className="pt-1">
                   <p className="text-xs font-medium text-slate-600 mb-2">
-                    Select a common request or type below:
+                    Ask about a service or type below:
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {QUICK_INTENTS.map((intent) => (
@@ -351,12 +341,13 @@ export function FloatingAssistant() {
                 </div>
               )}
 
-              {/* Confirmation Prompt Card */}
-              {readyForConfirmation && !createdBookingId && (
+              {/* Prepared Summary + Direct Call Card */}
+              {readyForConfirmation && hasCollectedSummary && (
                 <div className="bg-amber-50 border border-amber-300 rounded-lg p-3.5 space-y-2.5 text-xs text-[#101D31]">
-                  <p className="font-semibold text-sm text-[#101D31]">
-                    Ready to Submit Request?
-                  </p>
+                  <div className="flex items-center gap-1.5 font-semibold text-sm text-[#101D31]">
+                    <ClipboardList className="w-4 h-4 text-[#101D31] shrink-0" aria-hidden="true" />
+                    <span>Prepared Roadside Summary</span>
+                  </div>
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
                     {collectedFields.customerName && (
                       <>
@@ -397,41 +388,22 @@ export function FloatingAssistant() {
                       </>
                     )}
                   </dl>
-                  <button
-                    type="button"
-                    disabled={isSending}
-                    onClick={() =>
-                      void sendMessage('Yes, all details are correct. Please confirm and submit my request.')
-                    }
-                    className="w-full min-h-[40px] bg-[#E7A52D] hover:bg-[#f0b342] disabled:opacity-60 text-[#101D31] font-semibold text-xs rounded-md px-3 py-2 transition-colors"
+                  <p className="text-slate-700 leading-relaxed">
+                    To dispatch a truck or confirm availability right away, call ZNT Towing directly with these details.
+                  </p>
+                  <a
+                    href={BUSINESS_INFO.phoneHref}
+                    onClick={() => trackEvent('call_click')}
+                    className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 bg-[#E7A52D] hover:bg-[#f0b342] text-[#101D31] font-bold text-xs rounded-md px-3 py-2 transition-colors tabular-nums"
                   >
-                    Confirm & Submit Request
-                  </button>
-                </div>
-              )}
-
-              {/* Saved Booking Receipt */}
-              {createdBookingId && (
-                <div
-                  data-testid="chatbot-booking-receipt"
-                  className="bg-emerald-50 border border-emerald-300 rounded-lg p-3.5 space-y-1.5 text-xs text-emerald-950"
-                >
-                  <div className="flex items-center gap-2 font-semibold text-sm">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                    <span>Request Saved — Status: Pending</span>
-                  </div>
-                  <p className="font-mono text-sm font-bold text-[#101D31] tabular-nums">
-                    Reference: {createdBookingId}
-                  </p>
-                  <p className="text-emerald-900 leading-relaxed">
-                    Not a confirmed dispatch until ZNT Towing reviews and confirms it with you.
-                    {settings.demoMode ? ' (Saved in Demo Mode)' : ''}
-                  </p>
+                    <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Call {BUSINESS_INFO.phoneDisplay}</span>
+                  </a>
                 </div>
               )}
 
               {/* Failure Fallback */}
-              {submissionFailed && (
+              {hasError && (
                 <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-center justify-between gap-2 text-xs text-red-900">
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
@@ -470,7 +442,7 @@ export function FloatingAssistant() {
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                placeholder="Describe what happened or answer here…"
+                placeholder="Ask a question or describe what happened…"
                 disabled={isSending}
                 className="flex-1 min-h-[42px] px-3 py-2 text-sm bg-[#F4F6F8] border border-slate-300 rounded-md text-[#101D31] placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#E7A52D]"
               />

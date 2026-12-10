@@ -1,18 +1,17 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { ServiceAreasMap } from '@/components/ServiceAreasMap';
 import { BookingForm } from '@/components/BookingForm';
 import { BUSINESS_INFO, SERVICE_AREAS } from '@/lib/business';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Service Areas | ZNT Towing Lake Stevens & Snohomish County, WA',
   description:
     'Interactive coverage map for ZNT Towing in Lake Stevens, Marysville, Everett, Snohomish, Monroe, Arlington, and Granite Falls, WA.',
-  openGraph: {
-    title: 'Service Areas | ZNT Towing Lake Stevens, WA',
-    description:
-      'Search pickup addresses and explore Snohomish County towing coverage hubs around Lake Stevens, WA.',
-  },
-};
+  path: '/service-areas',
+});
 
 export default function ServiceAreasPage() {
   return (
@@ -26,7 +25,7 @@ export default function ServiceAreasPage() {
             Where ZNT Towing Operates
           </h1>
           <p className="text-base text-slate-300 max-w-2xl leading-relaxed">
-            Primary location: {BUSINESS_INFO.shortAddress}. Explore local hubs across Lake Stevens, Marysville, Everett, Snohomish, Monroe, Arlington, and Granite Falls or check your exact pickup location below.
+            Primary location: {BUSINESS_INFO.shortAddress}. Explore local hubs across Lake Stevens, Marysville, Everett, Snohomish, Monroe, Arlington, and Granite Falls or open any city guide below.
           </p>
         </div>
       </section>
@@ -36,18 +35,25 @@ export default function ServiceAreasPage() {
       <section className="py-12 bg-[#F4F6F8] border-t border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="font-display text-2xl font-bold text-[#101D31] mb-4">
-            Local Corridors & Communities
+            Local Corridors &amp; Dedicated City Guides
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-12">
             {SERVICE_AREAS.map((area) => (
-              <div
+              <Link
                 key={area.id}
-                className="bg-white border border-slate-200 rounded-lg p-4 space-y-1"
+                href={`/locations/${area.id}`}
+                className="bg-white border border-slate-200 hover:border-[#101D31] rounded-lg p-5 space-y-2 flex flex-col justify-between transition-colors"
               >
-                <h3 className="font-semibold text-sm text-[#101D31]">{area.name}</h3>
-                <p className="text-xs font-medium text-[#29394D]">{area.corridors}</p>
-                <p className="text-xs text-slate-600">{area.notes}</p>
-              </div>
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-base text-[#101D31]">{area.name}</h3>
+                  <p className="text-xs font-medium text-[#29394D]">{area.corridors}</p>
+                  <p className="text-xs text-slate-600">{area.notes}</p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#101D31] pt-1">
+                  <span>View {area.cityTitle} Guide</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#E7A52D]" aria-hidden="true" />
+                </span>
+              </Link>
             ))}
           </div>
           <BookingForm />

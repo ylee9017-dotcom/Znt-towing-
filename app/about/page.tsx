@@ -2,16 +2,14 @@ import type { Metadata } from 'next';
 import { Clock, ExternalLink, MapPin, Phone, ShieldAlert } from 'lucide-react';
 import { BUSINESS_INFO } from '@/lib/business';
 
-export const metadata: Metadata = {
+import { buildPageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPageMetadata({
   title: 'About Us | ZNT Towing Lake Stevens, WA',
   description:
     'Verified business details for ZNT Towing in Lake Stevens, Washington (11324 21st Pl NE, Lake Stevens, WA 98258). Listed operating hours: 24 hours, 7 days.',
-  openGraph: {
-    title: 'About ZNT Towing | Lake Stevens, WA',
-    description:
-      'Business location, hours, and verified overview for ZNT Towing in Lake Stevens, Washington.',
-  },
-};
+  path: '/about',
+});
 
 const OWNER_PLACEHOLDERS = [
   {
@@ -126,7 +124,7 @@ export default function AboutPage() {
               <div>
                 <h3 className="font-display text-2xl font-bold">Dispatch Confirmation Policy</h3>
                 <p className="text-sm text-slate-300 mt-1">
-                  Online booking requests enter Pending review and do not guarantee dispatch availability or arrival time until confirmed directly by ZNT Towing.
+                  Online tools and summaries on this site help organize your vehicle details and answer questions, and do not guarantee dispatch availability or arrival time until confirmed directly by phone with ZNT Towing.
                 </p>
               </div>
             </div>

@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { href: '/service-areas', label: 'Service Areas' },
   { href: '/about', label: 'About' },
   { href: '/reviews', label: 'Reviews' },
+  { href: '/faq', label: 'FAQ' },
   { href: '/contact', label: 'Contact' },
 ];
 
@@ -109,13 +110,6 @@ export function Header() {
               {link.label}
             </Link>
           ))}
-          <Link
-            href="/admin"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2.5 rounded-md text-sm font-medium text-slate-400 hover:bg-[#29394D] hover:text-white"
-          >
-            Admin Dashboard
-          </Link>
         </nav>
       )}
     </header>

@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { ExternalLink, MapPin, Phone, Clock } from 'lucide-react';
-import { BUSINESS_INFO } from '@/lib/business';
+import { BUSINESS_INFO, SERVICE_AREAS, SERVICE_CATALOG } from '@/lib/business';
 import { useAppContext } from './AppProviders';
 import { BrandMark } from './BrandMark';
 
 export function Footer() {
-  const { settings, trackEvent } = useAppContext();
+  const { trackEvent } = useAppContext();
 
   return (
     <footer className="bg-[#101D31] text-slate-300 border-t border-[#29394D]">
@@ -23,11 +23,6 @@ export function Footer() {
             <p className="text-xs text-slate-400">
               Primary location: {BUSINESS_INFO.primaryLocation}
             </p>
-            {settings.demoMode && (
-              <p className="text-xs text-[#E7A52D] pt-1">
-                Preview Demo Mode active · Test booking requests are marked isDemo=true
-              </p>
-            )}
           </div>
 
           <div className="space-y-3">
@@ -55,7 +50,7 @@ export function Footer() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-white">Navigation</h2>
+            <h2 className="text-sm font-semibold text-white">Navigation &amp; Guides</h2>
             <ul className="space-y-2 text-sm">
               <li>
                 <Link href="/" className="hover:text-white transition-colors">
@@ -78,6 +73,24 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/faq" className="hover:text-white transition-colors">
+                  FAQ &amp; Answers
+                </Link>
+              </li>
+              <li>
+                <Link href="/roadside-safety" className="hover:text-white transition-colors">
+                  Roadside Safety Guide
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/vehicle-preparation-guide"
+                  className="hover:text-white transition-colors"
+                >
+                  Vehicle Prep Checklist
+                </Link>
+              </li>
+              <li>
                 <Link href="/about" className="hover:text-white transition-colors">
                   About Us
                 </Link>
@@ -89,14 +102,14 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/contact" className="hover:text-white transition-colors">
-                  Contact & Request Form
+                  Contact &amp; Request Guide
                 </Link>
               </li>
             </ul>
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-white">Listings & Portal</h2>
+            <h2 className="text-sm font-semibold text-white">Listings &amp; Safety</h2>
             <ul className="space-y-2 text-sm">
               <li>
                 <a
@@ -109,21 +122,61 @@ export function Footer() {
                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                 </a>
               </li>
-              <li>
-                <Link href="/admin" className="hover:text-white transition-colors">
-                  Admin Dispatch Portal
-                </Link>
-              </li>
             </ul>
             <p className="text-xs text-slate-400 pt-2 leading-relaxed">
-              Online requests are saved with pending status and are not confirmed dispatches until reviewed and confirmed by ZNT Towing. In an immediate life-safety emergency, call 911.
+              Online tools on this website help organize your vehicle details and answer service questions. Call {BUSINESS_INFO.phoneDisplay} directly to confirm towing or roadside dispatch. In an immediate life-safety emergency, call 911.
             </p>
           </div>
         </div>
 
-        <div className="mt-10 pt-6 border-t border-[#29394D] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
+        {/* Dedicated Crawler & Site Directory Strip */}
+        <div className="mt-10 pt-8 border-t border-[#29394D] grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+          <div className="space-y-2">
+            <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+              Dedicated Service Guides
+            </h3>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {SERVICE_CATALOG.map((service) => (
+                <Link
+                  key={service.slug}
+                  href={`/services/${service.slug}`}
+                  className="text-slate-300 hover:text-[#E7A52D] transition-colors"
+                >
+                  {service.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+              Snohomish County Cities
+            </h3>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {SERVICE_AREAS.map((area) => (
+                <Link
+                  key={area.id}
+                  href={`/locations/${area.id}`}
+                  className="text-slate-300 hover:text-[#E7A52D] transition-colors"
+                >
+                  {area.cityTitle}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-8 pt-6 border-t border-[#29394D] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">
           <p>© {new Date().getFullYear()} ZNT Towing · Lake Stevens, Washington.</p>
-          <p>Business times displayed in Pacific Time (America/Los_Angeles).</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <a href="/sitemap.xml" className="hover:text-white transition-colors">
+              Sitemap
+            </a>
+            <a href="/llms.txt" className="hover:text-white transition-colors">
+              llms.txt
+            </a>
+            <span>Pacific Time (America/Los_Angeles)</span>
+          </div>
         </div>
       </div>
     </footer>

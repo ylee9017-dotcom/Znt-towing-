@@ -1,28 +1,41 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, Phone, Search } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  Copy,
+  Phone,
+  ShieldCheck,
+} from 'lucide-react';
 import {
   BUSINESS_INFO,
   getBusinessTodayIso,
   SERVICE_CATALOG,
 } from '@/lib/business';
-import { isTowingOrTransportService, VEHICLE_TYPES } from '@/lib/validation';
+import {
+  isTowingOrTransportService,
+  validateBookingPayload,
+  VEHICLE_TYPES,
+} from '@/lib/validation';
 import { useAppContext } from './AppProviders';
 
 interface BookingFormProps {
   initialService?: string;
 }
 
-interface StatusLookupResult {
-  bookingId: string;
-  status: string;
+interface PreparedRequestSummary {
+  customerName: string;
+  phone: string;
   service: string;
+  vehicle: string;
+  vehicleType: string;
+  pickupAddress: string;
+  destination: string;
   preferredDate: string;
   preferredTime: string;
-  isDemo: boolean;
-  createdAtPacific: string;
-  updatedAtPacific: string;
+  problemDescription: string;
 }
 
 export function BookingForm({ initialService }: BookingFormProps) {
@@ -47,22 +60,10 @@ export function BookingForm({ initialService }: BookingFormProps) {
   const [preferredTime, setPreferredTime] = useState('ASAP');
   const [problemDescription, setProblemDescription] = useState('');
 
-  const [formStarted, setFormStarted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [submitError, setSubmitError] = useState('');
-  const [createdBooking, setCreatedBooking] = useState<{
-    bookingId: string;
-    status: string;
-    isDemo: boolean;
-    notice: string;
-  } | null>(null);
-
-  // Status Lookup state
-  const [lookupId, setLookupId] = useState('');
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupError, setLookupError] = useState('');
-  const [lookupResult, setLookupResult] = useState<StatusLookupResult | null>(null);
+  const [submittedRequest, setSubmittedRequest] =
+    useState<PreparedRequestSummary | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const [trackedInitialService, setTrackedInitialService] = useState(initialService);
   if (initialService && initialService !== trackedInitialService) {
@@ -70,157 +71,204 @@ export function BookingForm({ initialService }: BookingFormProps) {
     setService(initialService);
   }
 
-  const markStarted = () => {
-    if (!formStarted) {
-      setFormStarted(true);
-      trackEvent('booking_form_start', service);
-    }
-  };
-
   const destinationRequired = isTowingOrTransportService(service);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
     setFieldErrors({});
-    setSubmitError('');
+    setCopied(false);
 
-    try {
-      const res = await fetch('/api/bookings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName,
-          phone,
-          service,
-          vehicleMake,
-          vehicleModel,
-          vehicleYear,
-          vehicleType,
-          pickupAddress,
-          destination,
-          preferredDate,
-          preferredTime,
-          problemDescription,
-          source: 'web_form',
-        }),
-      });
+    const validation = validateBookingPayload(
+      {
+        customerName,
+        phone,
+        service,
+        vehicleMake,
+        vehicleModel,
+        vehicleYear,
+        vehicleType,
+        pickupAddress,
+        destination,
+        preferredDate,
+        preferredTime,
+        problemDescription,
+        source: 'web_form',
+      },
+      settings.enabledServices
+    );
 
-      const data = await res.json();
-      if (!res.ok) {
-        if (data.fields) {
-          setFieldErrors(data.fields);
-        }
-        setSubmitError(
-          data.error ||
-            `Could not submit your booking request. Please call ${BUSINESS_INFO.phoneDisplay}.`
-        );
-        return;
-      }
-
-      setCreatedBooking({
-        bookingId: data.bookingId,
-        status: data.status,
-        isDemo: Boolean(data.isDemo),
-        notice: data.notice,
-      });
-      setLookupId(data.bookingId);
-    } catch {
-      setSubmitError(
-        `Network error while submitting your request. Please call ZNT Towing directly at ${BUSINESS_INFO.phoneDisplay}.`
-      );
-    } finally {
-      setSubmitting(false);
+    if (!validation.valid) {
+      setFieldErrors(validation.errors);
+      return;
     }
+
+    const v = validation.data;
+    setSubmittedRequest({
+      customerName: v.customerName,
+      phone: v.phone,
+      service: v.service,
+      vehicle: `${v.vehicleYear} ${v.vehicleMake} ${v.vehicleModel}`.trim(),
+      vehicleType: v.vehicleType,
+      pickupAddress: v.pickupAddress,
+      destination: v.destination,
+      preferredDate: v.preferredDate,
+      preferredTime: v.preferredTime,
+      problemDescription: v.problemDescription,
+    });
   };
 
-  const handleStatusLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = lookupId.trim();
-    if (!cleaned) return;
-    setLookupLoading(true);
-    setLookupError('');
-    setLookupResult(null);
-
+  const handleCopySummary = async () => {
+    if (!submittedRequest || typeof navigator === 'undefined' || !navigator.clipboard) {
+      return;
+    }
+    const lines = [
+      `ZNT Towing Service Request Summary`,
+      `Name: ${submittedRequest.customerName}`,
+      `Phone: ${submittedRequest.phone}`,
+      `Service: ${submittedRequest.service}`,
+      `Vehicle: ${submittedRequest.vehicle} (${submittedRequest.vehicleType})`,
+      `Pickup: ${submittedRequest.pickupAddress}`,
+      submittedRequest.destination ? `Destination: ${submittedRequest.destination}` : '',
+      `Timing: ${submittedRequest.preferredDate} · ${submittedRequest.preferredTime}`,
+      `Issue: ${submittedRequest.problemDescription}`,
+    ].filter(Boolean);
     try {
-      const res = await fetch(
-        `/api/bookings/status?bookingId=${encodeURIComponent(cleaned)}`,
-        { cache: 'no-store' }
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        setLookupError(data.error || 'Booking reference not found.');
-        return;
-      }
-      setLookupResult(data.booking);
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setLookupError('Unable to check status right now.');
-    } finally {
-      setLookupLoading(false);
+      // Clipboard blocked in sandbox; keep silent
     }
   };
 
   return (
-    <div id="booking-form" className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <div
+      id="booking-form"
+      className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+    >
       <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 sm:p-8 shadow-sm">
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-widest text-[#29394D] mb-1">
-            Online Request Form
+            Service Request Preparation
           </p>
           <h2 className="font-display text-3xl font-bold text-[#101D31]">
-            Submit a Towing or Roadside Request
+            Organize Your Towing & Roadside Details
           </h2>
           <p className="text-sm text-slate-600 mt-1.5">
-            Requests enter our queue as <strong>Pending</strong> and are not confirmed dispatches until ZNT Towing reviews and confirms with you.
+            Fill out your vehicle and location details below to prepare a clean summary before calling ZNT Towing directly.
           </p>
         </div>
 
-        {createdBooking ? (
+        {submittedRequest ? (
           <div
             data-testid="booking-form-success"
-            className="bg-emerald-50 border border-emerald-200 rounded-lg p-6 space-y-3"
+            className="bg-emerald-50 border border-emerald-200 rounded-lg p-6 space-y-4"
           >
             <div className="flex items-center gap-2.5 text-emerald-900">
-              <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0" aria-hidden="true" />
+              <CheckCircle2
+                className="w-6 h-6 text-emerald-700 shrink-0"
+                aria-hidden="true"
+              />
               <h3 className="font-display text-2xl font-bold">
-                Request Saved — Pending Review
+                Request Summary Ready
               </h3>
             </div>
-            <p className="text-sm text-emerald-950">
-              Booking Reference:{' '}
-              <span className="font-mono font-bold text-[#101D31] tabular-nums">
-                {createdBooking.bookingId}
-              </span>
-            </p>
-            <p className="text-sm text-emerald-900 leading-relaxed">{createdBooking.notice}</p>
-            {createdBooking.isDemo && (
-              <p className="text-xs font-medium text-amber-900 bg-amber-100 border border-amber-200 rounded px-3 py-2">
-                Demo Mode is active: this request is labeled isDemo=true and does not trigger real dispatch alerts.
-              </p>
-            )}
-            <div className="pt-2 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setCreatedBooking(null);
-                  setProblemDescription('');
-                }}
-                className="text-xs font-semibold bg-[#101D31] text-white px-4 py-2 rounded-md"
+
+            <p className="text-sm text-emerald-950 leading-relaxed">
+              Your details are organized below for quick reference. This website is a frontend interface preview and does not submit bookings automatically—please call{' '}
+              <a
+                href={BUSINESS_INFO.phoneHref}
+                className="font-bold underline tabular-nums"
               >
-                Submit Another Request
-              </button>
+                {BUSINESS_INFO.phoneDisplay}
+              </a>{' '}
+              to confirm dispatch directly with ZNT Towing.
+            </p>
+
+            <dl className="bg-white border border-emerald-200 rounded-md p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+              <div>
+                <dt className="text-slate-500">Customer</dt>
+                <dd className="font-semibold text-[#101D31]">
+                  {submittedRequest.customerName} · {submittedRequest.phone}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Requested Service</dt>
+                <dd className="font-semibold text-[#101D31]">
+                  {submittedRequest.service}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Vehicle</dt>
+                <dd className="font-semibold text-[#101D31]">
+                  {submittedRequest.vehicle} ({submittedRequest.vehicleType})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Timing</dt>
+                <dd className="font-semibold text-[#101D31] tabular-nums">
+                  {submittedRequest.preferredDate} · {submittedRequest.preferredTime}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-slate-500">Pickup Location</dt>
+                <dd className="font-semibold text-[#101D31]">
+                  {submittedRequest.pickupAddress}
+                </dd>
+              </div>
+              {submittedRequest.destination && (
+                <div className="sm:col-span-2">
+                  <dt className="text-slate-500">Destination</dt>
+                  <dd className="font-semibold text-[#101D31]">
+                    {submittedRequest.destination}
+                  </dd>
+                </div>
+              )}
+              <div className="sm:col-span-2">
+                <dt className="text-slate-500">Problem Description</dt>
+                <dd className="font-medium text-[#101D31]">
+                  {submittedRequest.problemDescription}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="pt-1 flex flex-wrap gap-3">
               <a
                 href={BUSINESS_INFO.phoneHref}
                 onClick={() => trackEvent('call_click')}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold border border-slate-300 bg-white text-[#101D31] px-4 py-2 rounded-md tabular-nums"
+                className="inline-flex items-center gap-1.5 text-xs font-bold bg-[#E7A52D] hover:bg-[#f0b342] text-[#101D31] px-4 py-2.5 rounded-md transition-colors tabular-nums"
               >
                 <Phone className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Call {BUSINESS_INFO.phoneDisplay}</span>
               </a>
+              <button
+                type="button"
+                onClick={() => void handleCopySummary()}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold border border-slate-300 bg-white hover:border-[#101D31] text-[#101D31] px-4 py-2.5 rounded-md transition-colors"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copy Summary</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubmittedRequest(null)}
+                className="text-xs font-semibold bg-[#101D31] hover:bg-[#29394D] text-white px-4 py-2.5 rounded-md transition-colors"
+              >
+                Edit Details
+              </button>
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} onFocus={markStarted} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label
@@ -441,6 +489,9 @@ export function BookingForm({ initialService }: BookingFormProps) {
                   onChange={(e) => setPreferredDate(e.target.value)}
                   className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-300 rounded-md tabular-nums focus:outline-none focus:ring-2 focus:ring-[#E7A52D]"
                 />
+                {fieldErrors.preferredDate && (
+                  <p className="text-xs text-red-700 mt-1">{fieldErrors.preferredDate}</p>
+                )}
               </div>
 
               <div>
@@ -459,6 +510,9 @@ export function BookingForm({ initialService }: BookingFormProps) {
                   placeholder="ASAP or 14:30"
                   className="w-full min-h-[42px] px-3 py-2 text-sm border border-slate-300 rounded-md tabular-nums focus:outline-none focus:ring-2 focus:ring-[#E7A52D]"
                 />
+                {fieldErrors.preferredTime && (
+                  <p className="text-xs text-red-700 mt-1">{fieldErrors.preferredTime}</p>
+                )}
               </div>
             </div>
 
@@ -479,118 +533,68 @@ export function BookingForm({ initialService }: BookingFormProps) {
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#E7A52D]"
               />
               {fieldErrors.problemDescription && (
-                <p className="text-xs text-red-700 mt-1">{fieldErrors.problemDescription}</p>
+                <p className="text-xs text-red-700 mt-1">
+                  {fieldErrors.problemDescription}
+                </p>
               )}
             </div>
 
-            {submitError && (
-              <div
-                role="alert"
-                className="bg-red-50 border border-red-200 text-red-900 rounded-md p-3 text-xs flex items-center justify-between gap-2"
-              >
-                <span>{submitError}</span>
-                <a
-                  href={BUSINESS_INFO.phoneHref}
-                  className="font-semibold underline shrink-0 tabular-nums"
-                >
-                  Call {BUSINESS_INFO.phoneDisplay}
-                </a>
-              </div>
-            )}
-
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 bg-[#E7A52D] hover:bg-[#f0b342] disabled:opacity-60 text-[#101D31] font-bold text-sm rounded-md px-5 py-3 transition-colors"
+              className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 bg-[#E7A52D] hover:bg-[#f0b342] text-[#101D31] font-bold text-sm rounded-md px-5 py-3 transition-colors"
             >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>Saving Request…</span>
-                </>
-              ) : (
-                <span>Submit Pending Booking Request</span>
-              )}
+              <span>Prepare Request Summary</span>
             </button>
           </form>
         )}
       </div>
 
-      {/* Companion Status Lookup & Direct Contact Card */}
+      {/* Direct Call & Intake Guide Card */}
       <div className="lg:col-span-5 space-y-6">
-        <div className="bg-[#101D31] text-white rounded-xl p-6 sm:p-7 border border-[#29394D]">
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#E7A52D] mb-1">
-            Status Tracker
-          </p>
-          <h3 className="font-display text-2xl font-bold text-white">
-            Check Booking Request Status
-          </h3>
-          <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
-            Enter your unique booking reference ID (for example, ZNT-20261208-XXXXXX) to check current review status. No personal details are exposed publicly.
-          </p>
+        <div className="bg-[#101D31] text-white rounded-xl p-6 sm:p-7 border border-[#29394D] space-y-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#E7A52D] mb-1">
+              How It Works
+            </p>
+            <h3 className="font-display text-2xl font-bold text-white">
+              Direct Roadside Coordination
+            </h3>
+          </div>
 
-          <form onSubmit={handleStatusLookup} className="mt-4 flex gap-2">
-            <label htmlFor="status-lookup-input" className="sr-only">
-              Booking Reference ID
-            </label>
-            <input
-              id="status-lookup-input"
-              type="text"
-              value={lookupId}
-              onChange={(e) => setLookupId(e.target.value)}
-              placeholder="ZNT-YYYYMMDD-XXXXXX"
-              className="flex-1 min-h-[42px] px-3 py-2 text-sm bg-[#0B1424] border border-[#29394D] rounded-md text-white placeholder:text-slate-400 font-mono focus:outline-none focus:ring-2 focus:ring-[#E7A52D]"
-            />
-            <button
-              type="submit"
-              disabled={lookupLoading}
-              className="min-h-[42px] inline-flex items-center gap-1.5 bg-[#E7A52D] text-[#101D31] font-semibold text-xs px-4 py-2 rounded-md shrink-0"
-            >
-              {lookupLoading ? (
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Search className="w-4 h-4" aria-hidden="true" />
-              )}
-              <span>Check</span>
-            </button>
-          </form>
-
-          {lookupError && (
-            <p className="mt-3 text-xs text-amber-300">{lookupError}</p>
-          )}
-
-          {lookupResult && (
-            <div
-              data-testid="status-lookup-result"
-              className="mt-4 bg-[#192942] border border-[#29394D] rounded-lg p-4 text-xs space-y-2"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-bold text-sm text-white tabular-nums">
-                  {lookupResult.bookingId}
-                </span>
-                <span className="uppercase tracking-wider font-bold text-[#E7A52D]">
-                  {lookupResult.status}
-                </span>
-              </div>
-              <p className="text-slate-200">
-                Service: <strong className="text-white">{lookupResult.service}</strong>
-              </p>
-              <p className="text-slate-300 tabular-nums">
-                Requested: {lookupResult.preferredDate} · {lookupResult.preferredTime}
-              </p>
-              <p className="text-slate-400 tabular-nums">
-                Updated: {lookupResult.updatedAtPacific}
-              </p>
-            </div>
-          )}
+          <ol className="space-y-3 text-xs text-slate-300 leading-relaxed">
+            <li className="flex items-start gap-2.5">
+              <ClipboardCheck
+                className="w-4 h-4 text-[#E7A52D] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>
+                <strong className="text-white">Prepare Your Details:</strong> Organize your vehicle make, model, year, exact cross street, and drop-off address cleanly in one place.
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Phone className="w-4 h-4 text-[#E7A52D] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                <strong className="text-white">Call Directly to Dispatch:</strong> Speak with ZNT Towing at {BUSINESS_INFO.phoneDisplay} to confirm availability and pricing right away.
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <ShieldCheck
+                className="w-4 h-4 text-[#E7A52D] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <span>
+                <strong className="text-white">Roadside Safety First:</strong> If anyone is injured or stranded in active traffic danger, move to safety and call 911 immediately.
+              </span>
+            </li>
+          </ol>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
           <h3 className="font-display text-2xl font-bold text-[#101D31]">
-            Prefer to Speak Directly?
+            Call ZNT Towing 24/7
           </h3>
           <p className="text-sm text-slate-700 leading-relaxed">
-            For urgent roadside situations or immediate confirmation questions, call ZNT Towing directly. If anyone is injured or in immediate danger on a roadway, dial 911 first.
+            Need a tow truck or roadside assistance in Lake Stevens or Snohomish County? Call our line directly any time of day or night.
           </p>
           <a
             href={BUSINESS_INFO.phoneHref}

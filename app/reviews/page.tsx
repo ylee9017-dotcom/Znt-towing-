@@ -2,16 +2,14 @@ import type { Metadata } from 'next';
 import { ExternalLink, MessageSquareQuote, Phone } from 'lucide-react';
 import { BUSINESS_INFO } from '@/lib/business';
 
-export const metadata: Metadata = {
+import { buildPageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPageMetadata({
   title: 'Customer Reviews | ZNT Towing Lake Stevens, WA',
   description:
     'Read verified customer reviews for ZNT Towing in Lake Stevens, WA directly on Yelp. No fabricated testimonials are displayed.',
-  openGraph: {
-    title: 'Customer Reviews | ZNT Towing Lake Stevens, WA',
-    description:
-      'Visit ZNT Towing on Yelp for public customer reviews and owner-approved feedback.',
-  },
-};
+  path: '/reviews',
+});
 
 export default function ReviewsPage() {
   return (
